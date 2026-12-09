@@ -73,6 +73,39 @@ flask/
 | `*.sql` | Skrypty ze strukturą baz danych dla poszczególnych modułów. |
 | `.env.example` | Szablony zmiennych środowiskowych. |
 
+## Crontab (Automatyzacja FIZ)
+
+Wybrane wpisy z `crontab -l` na `rz-rpi-05` obsługujące procesy ETL, raportowanie, szablony oraz backup dla modułów **Finanse**, **Inwestycje** i **Zdrowie**:
+
+### Finanse
+
+# Finanse - raport miesięczny (1-go dnia miesiąca o 00:15)
+15 0 1 * * /var/www/html/flask/venv/bin/python3 /var/www/html/flask/finanse/etl/python/finanse_miesiac.py >> /var/www/html/flask/finanse/etl/python/etl.log 2>&1
+
+### Inwestycje
+
+# Zerowanie archiwum GPW (Codziennie o 00:20)
+20 0 * * * /bin/bash /var/www/html/flask/inwestycje/etl/bash/run_gpw_archiwum.sh
+
+# ETL Inwestycje (GPW-NC, Zagraniczne, Stooq) - Pon-Pt 18:20
+20 18 * * 1-5 /bin/bash /var/www/html/flask/inwestycje/etl/bash/run_import_nc_zagr_stooq.sh
+
+# Inwestycje koniec dnia - Pon-Pt 18:26
+26 18 * * 1-5 /bin/bash /var/www/html/flask/inwestycje/etl/bash/koniec_dnia.sh >> /var/www/html/flask/inwestycje/etl/bash/koniec_dnia.log 2>&1
+
+### Zdrowie
+
+# ETL Pobieranie i rozpakowanie bazy Health Connect (Codziennie o 05:05)
+5 5 * * * /bin/bash /var/www/html/flask/zdrowie/etl/bash/download_health_connect.sh >> /var/www/html/flask/zdrowie/etl/bash/download.log 2>&1
+
+### Wspólne i backup FIZ
+
+# Eksport FIZ do github (00:05)
+5 0 * * * /bin/bash /home/rz-rpi-05/scripts/git_backup.sh >> /home/rz-rpi-05/scripts/backup.log 2>&1
+
+# Aktualizacja bazy szablonu HTML (Codziennie o 00:25)
+25 0 * * * /bin/bash /var/www/html/flask/shared/bash/update_base.sh
+
 ## Installation
 
 1. Przejdź do katalogu aplikacji:
@@ -137,10 +170,10 @@ sudo systemctl start flask-aplikacje flask-finanse flask-inwestycje flask-zdrowi
 
 Weryfikacja działania w przeglądarce:
 
-http://192.168.1.133/aplikacje
+[http://192.168.1.133/aplikacje](http://192.168.1.133/aplikacje)
 
 ---
 
 ## Credits
 
-Opracowanie Robert Zioło + AI, plik zaktualizowano 2026-09-23
+Opracowanie Robert Zioło + AI, plik zaktualizowano 2026-12-09
