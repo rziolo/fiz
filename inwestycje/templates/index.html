@@ -34,6 +34,7 @@
     /* Kolory tekstu */
     .text-red { color: #d32f2f !important; font-weight: bold; }
     .text-green { color: #388e3c !important; font-weight: bold; }
+    .text-blue { color: #0d6efd !important; font-weight: bold; }
 
     .date-status-link {
         text-decoration: underline !important;
@@ -56,6 +57,26 @@
         background-color: #218838 !important;
         color: white !important;
     }
+
+    /* Zakładki w stylu Finanse */
+    .nav-tabs .nav-link {
+        color: #0d6efd;
+        font-weight: 500;
+    }
+    .nav-tabs .nav-link.active {
+        color: #212529;
+        font-weight: 600;
+    }
+
+    /* Tabela podsumowania w stylu arkusza */
+    .summary-table {
+        max-width: 540px;
+        border-color: #212529 !important;
+    }
+    .summary-table td {
+        border-color: #212529 !important;
+        padding: 6px 12px;
+    }
 </style>
 
 <div class="d-flex align-items-center mb-3">
@@ -63,118 +84,179 @@
     <span class="db-status db-ok">Połączono</span>
 </div>
 
-<div class="row mb-3">
-    <div class="col-12">
-        <table class="table table-bordered table-sm m-0 bg-white text-center shadow-sm" style="font-size: 0.85rem;">
-            <tr class="table-light align-middle">
-                <td>spółek: <b>{{ s.ticker_ilosc }}</b></td>
-                <td>Wartość: <b>{{ s.dane_dzienne_wartosc | format_pl }}</b></td>
-                <td>Ten miesiąc: <b style="color: {% if s.wynik_ten_miesiac < 0 %}red{% elif s.wynik_ten_miesiac == 0 %}black{% else %}green{% endif %};">{{ s.wynik_ten_miesiac | format_pl }}</b></td>
-                <td>Ten rok: <b style="color: {% if s.wynik_ten_rok < 0 %}red{% elif s.wynik_ten_rok == 0 %}black{% else %}green{% endif %};">{{ s.wynik_ten_rok | format_pl }}</b></td>
-                <td>Dywidendy rok: <b style="color: {% if s.wynik_dywidendy_rok < 0 %}red{% elif s.wynik_dywidendy_rok == 0 %}black{% else %}green{% endif %};">{{ s.wynik_dywidendy_rok | format_pl }}</b></td>
-                <td>Nowe: <b class="{{ 'text-green' if s.gpw_nowe == 'brak' else 'text-red' }}">{{ s.gpw_nowe }}</b></td>
-            </tr>
+<ul class="nav nav-tabs mb-3" id="inwestycjeTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="tab-podsumowanie" data-bs-toggle="tab" data-bs-target="#pane-podsumowanie" type="button" role="tab" aria-controls="pane-podsumowanie" aria-selected="true">
+            Podsumowanie
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="tab-dane" data-bs-toggle="tab" data-bs-target="#pane-dane" type="button" role="tab" aria-controls="pane-dane" aria-selected="false">
+            Dane i przeliczenia
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        {% set import_color_class = 'text-green' if s.data_dane == s.today else ('text-blue' if s.is_pl_holiday else 'text-red') %}
+        <button class="nav-link {{ import_color_class }}" id="tab-import" data-bs-toggle="tab" data-bs-target="#pane-import" type="button" role="tab" aria-controls="pane-import" aria-selected="false">
+            Import
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="inwestycjeTabsContent">
+    <!-- Zakładka 1: Podsumowanie -->
+    <div class="tab-pane fade show active" id="pane-podsumowanie" role="tabpanel" aria-labelledby="tab-podsumowanie">
+        <table class="table table-bordered table-sm bg-white shadow-sm summary-table" style="font-size: 0.9rem;">
+            <tbody>
+                <tr>
+                    <td rowspan="2" class="align-top">Zasoby</td>
+                    <td>Wartość</td>
+                    <td class="text-center fw-bold">{{ s.dane_dzienne_wartosc | format_pl }}</td>
+                </tr>
+                <tr>
+                    <td>Spółek</td>
+                    <td class="text-center">{{ s.ticker_ilosc }}</td>
+                </tr>
+                <tr>
+                    <td rowspan="3" class="align-top">Profity</td>
+                    <td>Ten miesiąc</td>
+                    <td class="text-center fw-bold" style="color: {% if s.wynik_ten_miesiac < 0 %}#d32f2f{% elif s.wynik_ten_miesiac == 0 %}#000000{% else %}#388e3c{% endif %};">
+                        {{ s.wynik_ten_miesiac | format_pl }}
+                    </td>
+                </tr>
+                <tr>
+                    <td>Ten rok</td>
+                    <td class="text-center fw-bold" style="color: {% if s.wynik_ten_rok < 0 %}#d32f2f{% elif s.wynik_ten_rok == 0 %}#000000{% else %}#388e3c{% endif %};">
+                        {{ s.wynik_ten_rok | format_pl }}
+                    </td>
+                </tr>
+                <tr>
+                    <td>Dywidendy rok</td>
+                    <td class="text-center fw-bold" style="color: {% if s.wynik_dywidendy_rok < 0 %}#d32f2f{% elif s.wynik_dywidendy_rok == 0 %}#000000{% else %}#388e3c{% endif %};">
+                        {{ s.wynik_dywidendy_rok | format_pl }}
+                    </td>
+                </tr>
+                <tr>
+                    <td colspan="2">Nowe spółki</td>
+                    <td class="text-center {{ 'text-green' if s.gpw_nowe == 'brak' else 'text-red' }}">{{ s.gpw_nowe }}</td>
+                </tr>
+                <tr>
+                    <td rowspan="2" class="align-top">Stop loss</td>
+                    <td>Wartość</td>
+                    <td class="text-center">{{ s.stop_loss_wartosc | format_pl }}</td>
+                </tr>
+                <tr>
+                    <td>Spółek</td>
+                    <td class="text-center">{{ s.stop_loss_spolek }}</td>
+                </tr>
+            </tbody>
         </table>
     </div>
-</div>
 
-<div class="row g-2 mb-2">
-    {% for label, path, icon, color in [('Dane', 'dane', 'fa-database', 'primary'), ('Dane dzienne', 'dane_dzienne', 'fa-calendar', 'info'), ('Obroty', 'obroty', 'fa-sync', 'warning'), ('Platforma', 'platforma', 'fa-code', 'secondary'), ('Ticker', 'ticker', 'fa-tags', 'dark')] %}
-    <div class="col-5-custom">
-        <div class="card card-tile shadow-sm">
-            <div class="tile-content">
-                <i class="fas {{ icon }} text-{{ color }} icon-sm"></i>
-                <p class="tile-title">{{ label }}</p>
+    <!-- Zakładka 2: Dane i przeliczenia -->
+    <div class="tab-pane fade" id="pane-dane" role="tabpanel" aria-labelledby="tab-dane">
+        <div class="row g-2 mb-2">
+            {% for label, path, icon, color in [('Dane z rynku', 'dane', 'fa-database', 'primary'), ('Dane dzienne', 'dane_dzienne', 'fa-calendar', 'info'), ('Obroty', 'obroty', 'fa-sync', 'warning'), ('Platforma', 'platforma', 'fa-code', 'secondary'), ('Ticker', 'ticker', 'fa-tags', 'dark')] %}
+            <div class="col-5-custom">
+                <div class="card card-tile shadow-sm">
+                    <div class="tile-content">
+                        <i class="fas {{ icon }} text-{{ color }} icon-sm"></i>
+                        <p class="tile-title">{{ label }}</p>
+                    </div>
+                    <a href="/inwestycje/{{ path }}/" class="btn btn-{{ color }} btn-sm py-0 px-2 {{ 'text-white' if color in ['info', 'warning'] }}">Otwórz</a>
+                </div>
             </div>
-            <a href="/inwestycje/{{ path }}/" class="btn btn-{{ color }} btn-sm py-0 px-2 {{ 'text-white' if color in ['info', 'warning'] }}">Otwórz</a>
+            {% endfor %}
         </div>
-    </div>
-    {% endfor %}
-</div>
 
-<div class="row g-2 mb-3">
-    <div class="col-4">
-        <div class="card card-tile shadow-sm">
-            <div class="tile-content">
-                <i class="fas fa-chart-line text-success icon-sm"></i>
-                <p class="tile-title">Wykresy</p>
+        <div class="row g-2 mb-3">
+            <div class="col-4">
+                <div class="card card-tile shadow-sm">
+                    <div class="tile-content">
+                        <i class="fas fa-chart-line text-success icon-sm"></i>
+                        <p class="tile-title">Wykresy</p>
+                    </div>
+                    <a href="/inwestycje/chart/" class="btn btn-success btn-sm py-0">Analiza</a>
+                </div>
             </div>
-            <a href="/inwestycje/chart/" class="btn btn-success btn-sm py-0">Analiza</a>
+            <div class="col-4">
+                <div class="card card-tile shadow-sm">
+                    <div class="tile-content">
+                        <i class="fas fa-history text-info icon-sm"></i>
+                        <p class="tile-title">Historia</p>
+                    </div>
+                    <a href="/inwestycje/historia/" class="btn btn-info btn-sm text-white py-0">Pokaż</a>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="card card-tile shadow-sm border-danger">
+                    <div class="tile-content">
+                        <i class="fas fa-hand-holding-usd text-danger icon-sm"></i>
+                        <p class="tile-title text-danger">Sprzedaj</p>
+                    </div>
+                    <a href="/inwestycje/sprzedaj/" class="btn btn-danger btn-sm py-0">Akcja</a>
+                </div>
+            </div>
         </div>
     </div>
-    <div class="col-4">
-        <div class="card card-tile shadow-sm">
-            <div class="tile-content">
-                <i class="fas fa-history text-info icon-sm"></i>
-                <p class="tile-title">Historia</p>
-            </div>
-            <a href="/inwestycje/historia/" class="btn btn-info btn-sm text-white py-0">Pokaż</a>
-        </div>
-    </div>
-    <div class="col-4">
-        <div class="card card-tile shadow-sm border-danger">
-            <div class="tile-content">
-                <i class="fas fa-hand-holding-usd text-danger icon-sm"></i>
-                <p class="tile-title text-danger">Sprzedaj</p>
-            </div>
-            <a href="/inwestycje/sprzedaj/" class="btn btn-danger btn-sm py-0">Akcja</a>
-        </div>
-    </div>
-</div>
 
-<div class="card shadow-sm mb-5">
-    <table class="table table-sm table-bordered text-center m-0 align-middle" style="font-size: 0.8rem;">
-        <thead>
-            <tr>
-                <th class="bg-light-yellow">GPW-NC</th>
-                <th class="bg-light-yellow">Zagraniczne</th>
-                <th class="bg-light-yellow">Statystyki</th>
-                <th class="bg-light-blue">GPW</th>
-                <th class="bg-light-blue">
-                    <button onclick="runGpwCheck()" class="btn btn-outline-dark btn-sm py-0 fw-bold w-100" style="font-size: 0.75rem;">
-                        SPRAWDŹ GPW<i class="fas fa-sync-alt" id="icon-gpw-check"></i>
-                    </button>
-                </th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td class="bg-light-yellow">
-                    <button class="date-status-link {{ 'text-green' if s.csv_nc_data == s.today else 'text-red' }}" onclick="openCsvModal('import_gpw_nc.csv')">{{ s.csv_nc_data }}</button>
-                </td>
-                <td class="bg-light-yellow">
-                    <button class="date-status-link {{ 'text-green' if s.csv_zagr_data == s.today else 'text-red' }}" onclick="openCsvModal('import_zagr.csv')">{{ s.csv_zagr_data }}</button>
-                </td>
-                <td class="bg-light-yellow">
-                    <button class="date-status-link {{ 'text-green' if s.csv_stat_data == s.today else 'text-red' }}" onclick="openCsvModal('import_stooq.csv')">{{ s.csv_stat_data }}</button>
-                </td>
-                <td class="bg-light-blue">
-                    <button class="date-status-link {{ 'text-green' if s.data_import_gpw == s.today else 'text-red' }}" onclick="openCsvModal('import_gpw.csv')">{{ s.data_import_gpw }}</button>
-                </td>
-                <td class="bg-light-blue"><button onclick="runGpwImport()" class="btn btn-primary btn-sm py-0 w-100 fw-bold">IMPORTUJ GPW</button></td>
-            </tr>
-            <tr>
-                <td class="bg-light-yellow"><a href="https://newconnect.pl/notowania" target="_blank" class="table-link">notowania GPW-NC</a></td>
-                <td class="bg-light-yellow"><a href="https://www.investing.com/portfolio/" target="_blank" class="table-link">notowania zagraniczne</a></td>
-                <td class="bg-light-yellow"><a href="https://stooq.pl/t/s/?m=plws" target="_blank" class="table-link">statystyki</a></td>
-                <td class="bg-light-blue"><a href="https://www.gpw.pl/archiwum-notowan" target="_blank" class="table-link">notowania GPW</a></td>
-                <!-- Komórka z jasnozielonym tłem oraz jasnozielonym przyciskiem LOAD do bazy -->
-                <td class="bg-light-green">
-                    <button onclick="runLoadDane()" class="btn btn-load-green btn-sm py-0 w-100 fw-bold">LOAD do bazy</button>
-                </td>
-            </tr>
-            <tr>
-                <td><button onclick="runEtlImport()" class="btn btn-sm w-100 py-0 fw-bold" style="background-color: #ffeb3b; border: 1px solid #fbc02d;">AKTUALIZUJ rynki</button></td>
-                <td class="bg-light-pink {{ 'text-green' if s.data_dane_dzienne == s.today else 'text-red' }}">dzienne {{ s.data_dane_dzienne }}</td>
-                <td class="bg-light-pink"><a href="/inwestycje/dane_dzienne/create" class="btn btn-warning btn-sm py-0 w-100 fw-bold border-dark">AKTUALIZUJ dzienne</a></td>
-                <td class="bg-light-blue {{ 'text-green' if s.gpw_archiwum_ok else 'text-red' }}">{{ s.gpw_archiwum_status }}</td>
-                <!-- Komórka z jasnozielonym tłem dla w bazie -->
-                <td class="bg-light-green {{ 'text-green' if s.data_dane == s.today else 'text-red' }} fw-bold">
-                    w bazie {{ s.data_dane }}
-                </td>
-            </tr>
-        </tbody>
-    </table>
+    <!-- Zakładka 3: Import -->
+    <div class="tab-pane fade" id="pane-import" role="tabpanel" aria-labelledby="tab-import">
+        <div class="card shadow-sm mb-5">
+            <table class="table table-sm table-bordered text-center m-0 align-middle" style="font-size: 0.8rem;">
+                <thead>
+                    <tr>
+                        <th class="bg-light-yellow">GPW-NC</th>
+                        <th class="bg-light-yellow">Zagraniczne</th>
+                        <th class="bg-light-yellow">Statystyki</th>
+                        <th class="bg-light-blue">GPW</th>
+                        <th class="bg-light-blue">
+                            <button onclick="runGpwCheck()" class="btn btn-outline-dark btn-sm py-0 fw-bold w-100" style="font-size: 0.75rem;">
+                                SPRAWDŹ GPW<i class="fas fa-sync-alt" id="icon-gpw-check"></i>
+                            </button>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="bg-light-yellow">
+                            <button class="date-status-link {{ 'text-green' if s.csv_nc_data == s.today else 'text-red' }}" onclick="openCsvModal('import_gpw_nc.csv')">{{ s.csv_nc_data }}</button>
+                        </td>
+                        <td class="bg-light-yellow">
+                            <button class="date-status-link {{ 'text-green' if s.csv_zagr_data == s.today else 'text-red' }}" onclick="openCsvModal('import_zagr.csv')">{{ s.csv_zagr_data }}</button>
+                        </td>
+                        <td class="bg-light-yellow">
+                            <button class="date-status-link {{ 'text-green' if s.csv_stat_data == s.today else 'text-red' }}" onclick="openCsvModal('import_stooq.csv')">{{ s.csv_stat_data }}</button>
+                        </td>
+                        <td class="bg-light-blue">
+                            <button class="date-status-link {{ 'text-green' if s.data_import_gpw == s.today else 'text-red' }}" onclick="openCsvModal('import_gpw.csv')">{{ s.data_import_gpw }}</button>
+                        </td>
+                        <td class="bg-light-blue"><button onclick="runGpwImport()" class="btn btn-primary btn-sm py-0 w-100 fw-bold">IMPORTUJ GPW</button></td>
+                    </tr>
+                    <tr>
+                        <td class="bg-light-yellow"><a href="https://newconnect.pl/notowania" target="_blank" class="table-link">notowania GPW-NC</a></td>
+                        <td class="bg-light-yellow"><a href="https://www.investing.com/portfolio/" target="_blank" class="table-link">notowania zagraniczne</a></td>
+                        <td class="bg-light-yellow"><a href="https://stooq.pl/t/s/?m=plws" target="_blank" class="table-link">statystyki</a></td>
+                        <td class="bg-light-blue"><a href="https://www.gpw.pl/archiwum-notowan" target="_blank" class="table-link">notowania GPW</a></td>
+                        <!-- Komórka z jasnozielonym tłem oraz jasnozielonym przyciskiem LOAD do bazy -->
+                        <td class="bg-light-green">
+                            <button onclick="runLoadDane()" class="btn btn-load-green btn-sm py-0 w-100 fw-bold">LOAD do bazy</button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><button onclick="runEtlImport()" class="btn btn-sm w-100 py-0 fw-bold" style="background-color: #ffeb3b; border: 1px solid #fbc02d;">AKTUALIZUJ rynki</button></td>
+                        <td class="bg-light-pink {{ 'text-green' if s.data_dane_dzienne == s.today else 'text-red' }}">dzienne {{ s.data_dane_dzienne }}</td>
+                        <td class="bg-light-pink"><a href="/inwestycje/dane_dzienne/create" class="btn btn-warning btn-sm py-0 w-100 fw-bold border-dark">AKTUALIZUJ dzienne</a></td>
+                        <td class="bg-light-blue {{ 'text-green' if s.gpw_archiwum_ok else 'text-red' }}">{{ s.gpw_archiwum_status }}</td>
+                        <!-- Komórka z jasnozielonym tłem dla w bazie -->
+                        <td class="bg-light-green {{ 'text-green' if s.data_dane == s.today else 'text-red' }} fw-bold">
+                            w bazie {{ s.data_dane }}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
 </div>
 
 <div class="modal fade" id="csvModal" tabindex="-1" aria-hidden="true">

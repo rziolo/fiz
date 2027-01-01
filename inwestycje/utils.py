@@ -1,7 +1,7 @@
 import os
 import csv
 import mysql.connector
-from datetime import datetime
+from datetime import datetime, date, timedelta
 
 # --- Konfiguracja Ścieżek ---
 BASE_PATH = "/var/www/html/flask/inwestycje/"
@@ -23,6 +23,47 @@ def get_db_connection():
         database=os.getenv('DB_NAME')
     )
 
+def _easter_sunday(year: int) -> date:
+    a = year % 19
+    b = year // 100
+    c = year % 100
+    d = b // 4
+    e = b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i = c // 4
+    k = c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    month = (h + l - 7 * m + 114) // 31
+    day = ((h + l - 7 * m + 114) % 31) + 1
+    return date(year, month, day)
+
+def is_polish_holiday(d: date) -> bool:
+    fixed = {
+        (1, 1),   # Nowy Rok
+        (1, 6),   # Trzech Króli
+        (5, 1),   # Święto Pracy
+        (5, 3),   # Święto Konstytucji 3 Maja
+        (8, 15),  # Wniebowzięcie NMP
+        (11, 1),  # Wszystkich Świętych
+        (11, 11), # Święto Niepodległości
+        (12, 24), # Wigilia
+        (12, 25), # Boże Narodzenie (pierwszy dzień)
+        (12, 26), # Boże Narodzenie (drugi dzień)
+    }
+    if (d.month, d.day) in fixed:
+        return True
+    easter = _easter_sunday(d.year)
+    movable = {
+        easter,                      # Wielkanoc
+        easter + timedelta(days=1),  # Poniedziałek Wielkanocny
+        easter + timedelta(days=49), # Zielone Świątki
+        easter + timedelta(days=60), # Boże Ciało
+    }
+    return d in movable
+
 def read_csv_row(filepath, row_idx):
     try:
         if not os.path.exists(filepath):
@@ -37,7 +78,11 @@ def read_csv_row(filepath, row_idx):
 
 def get_stats():
     stats = {}
-    stats['today'] = datetime.now().strftime('%Y-%m-%d')
+    now_date = datetime.now().date()
+    stats['today'] = now_date.strftime('%Y-%m-%d')
+    stats['is_pl_holiday'] = is_polish_holiday(now_date)
+    stats.setdefault('stop_loss_wartosc', 0)
+    stats.setdefault('stop_loss_spolek', 0)
 
     try:
         db = get_db_connection()
@@ -66,11 +111,11 @@ def get_stats():
         cursor.execute(query_wartosc)
         stats['dane_dzienne_wartosc'] = cursor.fetchone()['wycena'] or 0
 
-        # 4. WKŁAD (Oryginalne zapytanie przywrócone w 100%)
+        # 4. WKŁAD
         cursor.execute("SELECT SUM(COALESCE(sprzedaz_cena, 0) - zakup_cena) as wklad FROM obroty")
         stats['dane_dzienne_wklad'] = cursor.fetchone()['wklad'] or 0
 
-        # 5. WYNIK BIEŻĄCEGO MIESIĄCA (Dedykowana zmienna dla kafelka 'Ten miesiąc')
+        # 5. WYNIK BIEŻĄCEGO MIESIĄCA
         cursor.execute("""
             SELECT SUM(sprzedaz_cena - zakup_cena) as zysk_m
             FROM obroty
@@ -81,7 +126,7 @@ def get_stats():
         res_m = cursor.fetchone()
         stats['wynik_ten_miesiac'] = res_m['zysk_m'] or 0
 
-        # 5b. WYNIK BIEŻĄCEGO ROKU (Ten rok: ticker_nm != 'dywidenda')
+        # 5b. WYNIK BIEŻĄCEGO ROKU (ticker_nm != 'dywidenda')
         cursor.execute("""
             SELECT SUM(sprzedaz_cena - zakup_cena) as zysk_r
             FROM obroty
@@ -92,7 +137,7 @@ def get_stats():
         res_r = cursor.fetchone()
         stats['wynik_ten_rok'] = res_r['zysk_r'] or 0
 
-        # 5c. DYWIDENDY BIEŻĄCEGO ROKU (Dywidendy rok: ticker_nm == 'dywidenda')
+        # 5c. DYWIDENDY BIEŻĄCEGO ROKU (ticker_nm == 'dywidenda')
         cursor.execute("""
             SELECT SUM(sprzedaz_cena - zakup_cena) as dyw_r
             FROM obroty
@@ -102,6 +147,18 @@ def get_stats():
         """)
         res_dyw = cursor.fetchone()
         stats['wynik_dywidendy_rok'] = res_dyw['dyw_r'] or 0
+
+        # 5d. STOP LOSS (aktywne pozycje)
+        cursor.execute("""
+            SELECT
+                COALESCE(SUM(CASE WHEN stop_loss IS NOT NULL THEN zakup_ilosc * stop_loss ELSE 0 END), 0) as sl_wartosc,
+                COUNT(CASE WHEN stop_loss IS NOT NULL THEN 1 END) as sl_spolek
+            FROM obroty
+            WHERE sprzedaz_data IS NULL
+        """)
+        res_sl = cursor.fetchone()
+        stats['stop_loss_wartosc'] = res_sl['sl_wartosc'] or 0
+        stats['stop_loss_spolek'] = res_sl['sl_spolek'] or 0
 
         # 6. Ostatnia data w dane_dzienne
         cursor.execute("SELECT MAX(data) as d FROM dane_dzienne")
